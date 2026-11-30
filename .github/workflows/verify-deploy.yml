@@ -30,7 +30,7 @@ concurrency:
 
 env:
   ENGINE_REPO: gabrielmissio/ai-pdlc
-  ENGINE_SHA: "e5b7973711577953ff3c579f356c70bf8d5491fc"  # gabrielmissio/ai-pdlc#32
+  ENGINE_SHA: "28bb8055cd7af8c2db691417ba64a759220beccd"  # gabrielmissio/ai-pdlc#34 e #40
   FUNCTION: aipdlc-verify
   AWS_REGION: us-east-1
 
