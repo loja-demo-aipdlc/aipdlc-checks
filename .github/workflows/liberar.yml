@@ -1,0 +1,84 @@
+# Liberação de deploy da Loja Demo (CORE-33, CORE-36; achado A-39). Os repositórios de produção chamam este workflow
+# antes do deploy. A versão do motor é fixada AQUI e muda só pelo quórum deste repositório, na mesma linha do
+# verify-deploy.yml. O verify-deploy.yml recusa versões diferentes: a regra da liberação é a mesma do Lambda.
+#
+# O token do motor vem de quem chama e só lê o repositório do motor. Nenhum código do repositório que chama roda aqui.
+# Antes de usar fora da demo, fixe cada action pelo SHA completo do commit.
+name: liberar
+
+on:
+  workflow_call:
+    inputs:
+      uow: { type: string, required: true }
+      digest: { type: string, required: true }
+    secrets:
+      AIPDLC_ENGINE_TOKEN: { required: true }
+    outputs:
+      flags: { value: "${{ jobs.liberar.outputs.flags }}" }
+      source_commit: { value: "${{ jobs.liberar.outputs.source_commit }}" }
+      expected_digest: { value: "${{ jobs.liberar.outputs.expected_digest }}" }
+      expected_flags: { value: "${{ jobs.liberar.outputs.expected_flags }}" }
+
+env:
+  ENGINE_REPO: gabrielmissio/ai-pdlc
+  ENGINE_SHA: "a55d0d7be6bb09222991e9a3d4788c03fd180b2d"  # gabrielmissio/ai-pdlc#41
+
+jobs:
+  liberar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+      checks: read
+      attestations: read
+      packages: read
+    outputs:
+      flags: ${{ steps.liberar.outputs.flags }}
+      source_commit: ${{ steps.liberar.outputs.source_commit }}
+      expected_digest: ${{ steps.liberar.outputs.expected_digest }}
+      expected_flags: ${{ steps.liberar.outputs.expected_flags }}
+    env:
+      UOW: ${{ inputs.uow }}
+      DIGEST: ${{ inputs.digest }}
+    steps:
+      - name: Só o branch principal e entradas no formato esperado
+        run: |
+          [ "$GITHUB_REF" = "refs/heads/main" ] || { echo "::error::a liberação só roda na main (ref: $GITHUB_REF)"; exit 1; }
+          [[ "$UOW" =~ ^uow-[a-z0-9]+-[0-9]{4}-[0-9]{4}$ ]] || { echo "::error::uow inválida"; exit 1; }
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::digest inválido"; exit 1; }
+
+      - name: Motor dos checks, pelo SHA fixado
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.ENGINE_REPO }}
+          ref: ${{ env.ENGINE_SHA }}
+          token: ${{ secrets.AIPDLC_ENGINE_TOKEN }}
+          path: engine
+          persist-credentials: false
+
+      - name: Conferir o SHA do motor
+        run: test "$(git -C engine rev-parse HEAD)" = "$ENGINE_SHA"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Dependências fixadas
+        run: pip install -q -r engine/requirements.txt
+
+      - name: Liberação (G4, uso único, proveniência e verificação)
+        id: liberar
+        working-directory: engine/examples/loja-demo/repos/aipdlc-checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python -m aipdlc liberar --repo "${GITHUB_REPOSITORY#*/}" --uow "$UOW" --digest "$DIGEST" --saida "$RUNNER_TEMP/liberacao"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: liberacao
+          path: ${{ runner.temp }}/liberacao
+          retention-days: 90
