@@ -18,7 +18,7 @@ name: verify-deploy
 on:
   push:
     branches: [main]
-    paths: [.github/workflows/verify-deploy.yml]
+    paths: [.github/workflows/verify-deploy.yml, .github/workflows/liberar.yml]
   workflow_dispatch:
 
 permissions:
@@ -30,7 +30,7 @@ concurrency:
 
 env:
   ENGINE_REPO: gabrielmissio/ai-pdlc
-  ENGINE_SHA: "28bb8055cd7af8c2db691417ba64a759220beccd"  # gabrielmissio/ai-pdlc#34 e #40
+  ENGINE_SHA: "a55d0d7be6bb09222991e9a3d4788c03fd180b2d"  # gabrielmissio/ai-pdlc#41
   FUNCTION: aipdlc-verify
   AWS_REGION: us-east-1
 
@@ -45,6 +45,18 @@ jobs:
       id-token: write
       attestations: write
     steps:
+      - name: Workflows deste repositório
+        uses: actions/checkout@v4
+        with:
+          path: governanca
+          persist-credentials: false
+
+      - name: Mesmo motor na liberação e no Lambda (achado A-39)
+        run: |
+          liberar=$(sed -nE 's/^  ENGINE_SHA: "([0-9a-f]{40})".*/\1/p' governanca/.github/workflows/liberar.yml)
+          [ "$liberar" = "$ENGINE_SHA" ] \
+            || { echo "::error::o liberar.yml usa o motor ${liberar:-nenhum}, e o verify-deploy.yml usa $ENGINE_SHA"; exit 1; }
+
       - name: Motor dos checks, pelo SHA fixado
         uses: actions/checkout@v4
         with:
