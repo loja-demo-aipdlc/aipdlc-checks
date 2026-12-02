@@ -21,7 +21,7 @@ on:
 
 env:
   ENGINE_REPO: gabrielmissio/ai-pdlc
-  ENGINE_SHA: "a55d0d7be6bb09222991e9a3d4788c03fd180b2d"  # gabrielmissio/ai-pdlc#41
+  ENGINE_SHA: "74148765eab4b2a138b8c971e2bc399abb2dec39"  # gabrielmissio/ai-pdlc#44
 
 jobs:
   liberar:
